@@ -1,3 +1,5 @@
+require('dotenv').config();
+const { Pool } = require('pg');
 const express = require('express');
 const multer = require('multer');
 const fs = require('fs');
@@ -6,12 +8,29 @@ const { program } = require('commander');
 const swaggerUi = require('swagger-ui-express');
 const swaggerJsdoc = require('swagger-jsdoc');
 
-// Налаштування параметрів командного рядка
-program
-.requiredOption('-h, --host <host>', 'Адреса сервера')
-.requiredOption('-p, --port <port>', 'Порт сервера')
-.requiredOption('-c, --cache <path>', 'Шлях до директорії кешу');
+// Налаштування підключення до БД
+const pool = new Pool({
+  host: process.env.DB_HOST,
+  port: process.env.DB_PORT,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
+});
 
+// Перевірка підключення
+pool.connect((err, client, release) => {
+  if (err) {
+    console.error('Помилка підключення до БД:', err.stack);
+  } else {
+    console.log('Успішно підключено до БД');
+    release();
+  }
+});
+
+program
+  .option('-h, --host <host>', 'server host', process.env.HOST || '0.0.0.0')
+  .option('-p, --port <port>', 'server port', process.env.PORT || '3000')
+  .option('-c, --cache <path>', 'cache directory path', process.env.CACHE_PATH || './cache');
 program.parse(process.argv);
 const options = program.opts();
 
@@ -39,6 +58,12 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage: storage });
 
+// Отримуємо правильний хост для відображення
+const getDisplayHost = (host) => {
+  if (host === '0.0.0.0') return 'localhost';
+  return host;
+};
+
 // Swagger конфігурація
 const swaggerOptions = {
     definition: {
@@ -50,7 +75,7 @@ const swaggerOptions = {
         },
         servers: [
             {
-                url: `http://${options.host}:${options.port}`,
+                url: `http://${getDisplayHost(options.host)}:${options.port}`,
                 description: 'Development server'
             }
         ]
@@ -455,6 +480,6 @@ app.use((req, res) => {
 
 // Запуск сервера
 app.listen(options.port, options.host, () => {
-    console.log(`Сервер запущено на http://${options.host}:${options.port}`);
+    console.log(`Сервер Олі запущено на http://${options.host}:${options.port}`);
     console.log(`Документація API: http://${options.host}:${options.port}/docs`);
 });

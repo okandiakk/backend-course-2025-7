@@ -41,6 +41,8 @@ services:
       PORT: 3000
       CACHE_PATH: /app/cache
       NODE_ENV: development
+      CHOKIDAR_USEPOLLING: "true"  # ❗ Додайте цей рядок
+      CHOKIDAR_INTERVAL: 1000      # ❗ Додайте цей рядок
     volumes:
       - ./:/app
       - /app/node_modules
