@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    platform: linux/amd64
+    container_name: inventory_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-inventory_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-your_secure_password}
+      POSTGRES_DB: ${DB_NAME:-inventory_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-inventory_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    platform: linux/amd64
+    container_name: inventory_app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-inventory_user}
+      DB_PASSWORD: ${DB_PASSWORD:-your_secure_password}
+      DB_NAME: ${DB_NAME:-inventory_db}
+      HOST: 0.0.0.0
+      PORT: 3000
+      CACHE_PATH: /app/cache
+      NODE_ENV: development
+    volumes:
+      - ./:/app
+      - /app/node_modules
+      - ./cache:/app/cache
+    ports:
+      - "3000:3000"
+      - "9229:9229"
+    command: npm run dev
+    networks:
+      - app-network
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  app-network:
+    driver: bridge
